@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/aura_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/aura_widget_bg"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:gravity="center_vertical">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Λ U R Λ"
+        android:textColor="#FFB89CFF"
+        android:textSize="11sp"
+        android:letterSpacing="0.25" />
+
+    <TextView
+        android:id="@+id/aura_widget_mode"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Focus"
+        android:textColor="#FFF5F3FF"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/aura_widget_phase"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="Peak Flow"
+        android:textColor="#99C4B5FD"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/aura_widget_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="Tap to enter"
+        android:textColor="#CCF5F3FF"
+        android:textSize="11sp" />
+
+</LinearLayout>
