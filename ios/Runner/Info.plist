@@ -34,6 +34,8 @@
 	<string>Aura uses gentle motion cadence to adapt Move soundscape tempo to your walking or running pace.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Aura reads heart rate samples to gently pace Focus and Relax soundscapes with your natural state.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Aura does not write health data; this permission is included only for Apple HealthKit framework compatibility.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>
