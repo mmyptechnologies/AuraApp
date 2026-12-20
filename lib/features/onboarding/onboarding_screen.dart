@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/aura_colors.dart';
 import '../../engine/aura_session_controller.dart';
 import '../../engine/sound_mode.dart';
+import '../paywall/entitlement_controller.dart';
 import '../paywall/paywall_screen.dart';
 import '../player/widgets/aura_orb_canvas.dart';
 
@@ -374,7 +375,7 @@ class _HourRow extends StatelessWidget {
   }
 }
 
-class _ReadyStep extends StatelessWidget {
+class _ReadyStep extends ConsumerWidget {
   const _ReadyStep({
     required this.preferredMode,
     required this.onStartFree,
@@ -384,7 +385,8 @@ class _ReadyStep extends StatelessWidget {
   final VoidCallback onStartFree;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final billingEnabled = ref.watch(billingConfiguredProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 24),
       child: Column(
@@ -396,10 +398,12 @@ class _ReadyStep extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Core Focus, Sleep, and Relax soundscapes are unlocked free and run locally on your device.',
+          Text(
+            billingEnabled
+                ? 'Core Focus, Sleep, and Relax soundscapes are unlocked free and run locally on your device.'
+                : 'All adaptive soundscapes, colored noise, nature layers, and smart alarms run locally on your device.',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: AuraColors.textSecondary,
               height: 1.5,
             ),
@@ -429,26 +433,28 @@ class _ReadyStep extends StatelessWidget {
             label: 'Enter Soundscape',
             onPressed: onStartFree,
           ),
-          const SizedBox(height: 6),
-          TextButton(
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<bool>(
-                  fullscreenDialog: true,
-                  builder: (_) => const PaywallScreen(),
+          if (billingEnabled) ...[
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<bool>(
+                    fullscreenDialog: true,
+                    builder: (_) => const PaywallScreen(),
+                  ),
+                );
+                onStartFree();
+              },
+              child: const Text(
+                'Explore Aura Plus',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AuraColors.textSecondary,
+                  letterSpacing: 0.4,
                 ),
-              );
-              onStartFree();
-            },
-            child: const Text(
-              'Explore Aura Plus (7-Day Free Trial)',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AuraColors.textSecondary,
-                letterSpacing: 0.4,
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 8),
         ],
       ),

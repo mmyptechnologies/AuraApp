@@ -10,6 +10,7 @@ import 'package:aura/engine/smart_alarm_controller.dart';
 import 'package:aura/engine/soloud_audio_engine.dart';
 import 'package:aura/engine/sound_mode.dart';
 import 'package:aura/features/insights/session_stats_service.dart';
+import 'package:aura/features/paywall/entitlement_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -101,6 +102,32 @@ class _FakeAudioEngine implements AuraAudioEngine {
 class _FakeBiometricReader implements BiometricReader {
   @override
   Future<int?> readLatestHeartRateBpm() async => 74;
+}
+
+class _FakeBillingGateway implements BillingGateway {
+  @override
+  Future<Map<AuraPlan, LocalizedPlanOffer>> fetchOffers() async => const {
+        AuraPlan.monthly: LocalizedPlanOffer(
+          plan: AuraPlan.monthly,
+          priceString: '₹499',
+        ),
+        AuraPlan.annual: LocalizedPlanOffer(
+          plan: AuraPlan.annual,
+          priceString: '₹2,999',
+          hasFreeTrial: true,
+          trialDays: 7,
+        ),
+        AuraPlan.lifetime: LocalizedPlanOffer(
+          plan: AuraPlan.lifetime,
+          priceString: '₹7,999',
+        ),
+      };
+
+  @override
+  Future<bool> purchase(AuraPlan plan) async => true;
+
+  @override
+  Future<AuraPlan?> restore() async => null;
 }
 
 void main() {
@@ -236,6 +263,8 @@ void main() {
           overrides: [
             audioEngineProvider.overrideWithValue(fakeEngine),
             biometricReaderProvider.overrideWithValue(fakeBio),
+            billingConfiguredProvider.overrideWithValue(true),
+            billingGatewayProvider.overrideWithValue(_FakeBillingGateway()),
           ],
           child: const AuraApp(),
         ),
@@ -252,19 +281,30 @@ void main() {
       expect(fakeEngine.playing, isTrue);
       expect(fakeEngine.lastMode, AuraMode.focus);
 
-      // Tapping locked Study mode opens soft paywall; X dismisses back to Focus
+      // Tapping locked Study mode opens soft paywall with localized prices & terms
       await tester.tap(find.text('Study'));
       await pumpFrames(tester);
       expect(find.text('Unlock Study Mode'), findsOneWidget);
+      expect(find.text('₹2,999 / yr'), findsOneWidget);
+      expect(
+        find.textContaining('Automatically renews yearly', findRichText: false),
+        findsOneWidget,
+      );
       await tester.tap(find.byTooltip('Close paywall'));
       await pumpFrames(tester);
       expect(fakeEngine.lastMode, AuraMode.focus);
 
-      // Open paywall via PLUS pill and activate 7-Day Free Trial
+      // Open paywall via PLUS pill, verify Restore feedback & activate trial
       await tester.tap(find.text('PLUS'));
       await pumpFrames(tester);
+      await tester.tap(find.text('Restore Purchases'));
+      await pumpFrames(tester, count: 6);
+      expect(
+        find.text('No active Aura Plus subscription found for this account.'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Start 7-Day Free Trial'));
-      await pumpFrames(tester);
+      await pumpFrames(tester, count: 10);
 
       // Now Study mode & Sound Layers & Smart Alarm are unlocked
       await tester.tap(find.text('Study'));

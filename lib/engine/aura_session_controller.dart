@@ -369,12 +369,13 @@ class AuraSessionController extends Notifier<AuraSessionState> {
     if (state.isPlaying) await _pushAudioParams();
   }
 
-  Future<void> syncBiometrics() async {
+  Future<int?> syncBiometrics() async {
     final hr = await _biometrics.readLatestHeartRateBpm();
     if (hr != null) {
       state = state.copyWith(heartRateBpm: hr);
       if (state.isPlaying) await _pushAudioParams();
     }
+    return hr;
   }
 
   Future<void> updateSmartAlarm(SmartAlarmConfig config) async {
@@ -425,7 +426,7 @@ class AuraSessionController extends Notifier<AuraSessionState> {
     });
   }
 
-  Future<void> refreshWeather({
+  Future<WeatherMood> refreshWeather({
     double latitude = 37.7749,
     double longitude = -122.4194,
   }) async {
@@ -446,6 +447,7 @@ class AuraSessionController extends Notifier<AuraSessionState> {
       ),
     );
     if (state.isPlaying) await _pushAudioParams();
+    return res.mood;
   }
 
   void startTimer(Duration duration) {

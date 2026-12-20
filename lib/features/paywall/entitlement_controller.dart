@@ -7,20 +7,32 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AuraPlan {
-  monthly('Monthly', '\$8.99 / mo', 'Flexible monthly billing', '\$rc_monthly'),
-  annual('Annual', '\$49.99 / yr', '7-day free trial • Save 53%', '\$rc_annual'),
-  lifetime('Lifetime', '\$129.99', 'One-time unlock forever', '\$rc_lifetime');
+  monthly('Monthly', 'Flexible monthly billing', '\$rc_monthly'),
+  annual('Annual', 'Best value annual plan', '\$rc_annual'),
+  lifetime('Lifetime', 'One-time unlock forever', '\$rc_lifetime');
 
   const AuraPlan(
     this.title,
-    this.priceLabel,
     this.subtitle,
     this.rcPackageId,
   );
   final String title;
-  final String priceLabel;
   final String subtitle;
   final String rcPackageId;
+}
+
+class LocalizedPlanOffer {
+  const LocalizedPlanOffer({
+    required this.plan,
+    required this.priceString,
+    this.hasFreeTrial = false,
+    this.trialDays = 0,
+  });
+
+  final AuraPlan plan;
+  final String priceString;
+  final bool hasFreeTrial;
+  final int trialDays;
 }
 
 class EntitlementState {
@@ -49,15 +61,19 @@ class EntitlementState {
 }
 
 /// Abstract billing gateway so RevenueCat (`purchases_flutter`) works in
-/// production while local demo billing works in dev builds & tests.
+/// production with real localized Play/App Store pricing and terms.
 abstract class BillingGateway {
+  Future<Map<AuraPlan, LocalizedPlanOffer>> fetchOffers();
   Future<bool> purchase(AuraPlan plan);
   Future<AuraPlan?> restore();
 }
 
 class LocalDemoBillingGateway implements BillingGateway {
   @override
-  Future<bool> purchase(AuraPlan plan) async => true;
+  Future<Map<AuraPlan, LocalizedPlanOffer>> fetchOffers() async => const {};
+
+  @override
+  Future<bool> purchase(AuraPlan plan) async => false;
 
   @override
   Future<AuraPlan?> restore() async => null;
@@ -74,6 +90,45 @@ class RevenueCatBillingGateway implements BillingGateway {
     if (_configured) return;
     await Purchases.configure(PurchasesConfiguration(apiKey));
     _configured = true;
+  }
+
+  @override
+  Future<Map<AuraPlan, LocalizedPlanOffer>> fetchOffers() async {
+    try {
+      await _ensureConfigured();
+      final offerings = await Purchases.getOfferings();
+      final current = offerings.current;
+      if (current == null) return const {};
+
+      final map = <AuraPlan, LocalizedPlanOffer>{};
+      for (final plan in AuraPlan.values) {
+        final pkg = current.availablePackages
+            .where((p) => p.identifier == plan.rcPackageId)
+            .firstOrNull;
+        if (pkg == null) continue;
+        final intro = pkg.storeProduct.introductoryPrice;
+        final isFreeTrial = intro != null && intro.price == 0;
+        final trialDays = isFreeTrial
+            ? switch (intro.periodUnit) {
+                PeriodUnit.day => intro.periodNumberOfUnits,
+                PeriodUnit.week => intro.periodNumberOfUnits * 7,
+                PeriodUnit.month => intro.periodNumberOfUnits * 30,
+                PeriodUnit.year => intro.periodNumberOfUnits * 365,
+                PeriodUnit.unknown => 0,
+              }
+            : 0;
+        map[plan] = LocalizedPlanOffer(
+          plan: plan,
+          priceString: pkg.storeProduct.priceString,
+          hasFreeTrial: isFreeTrial && trialDays > 0,
+          trialDays: trialDays,
+        );
+      }
+      return map;
+    } catch (e) {
+      debugPrint('RevenueCat fetchOffers failed: $e');
+      return const {};
+    }
   }
 
   @override
@@ -115,6 +170,16 @@ class RevenueCatBillingGateway implements BillingGateway {
 const String _rcIosKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
 const String _rcAndroidKey = String.fromEnvironment('REVENUECAT_ANDROID_KEY');
 
+/// True only when live RevenueCat store keys are compiled in.
+/// When false, all Aura features are unlocked free with no subscription paywall
+/// so store builds never display hardcoded/demo prices or fake trial terms.
+final billingConfiguredProvider = Provider<bool>((ref) {
+  if (kIsWeb) return false;
+  if (Platform.isIOS) return _rcIosKey.isNotEmpty;
+  if (Platform.isAndroid) return _rcAndroidKey.isNotEmpty;
+  return false;
+});
+
 final billingGatewayProvider = Provider<BillingGateway>((ref) {
   if (!kIsWeb && Platform.isIOS && _rcIosKey.isNotEmpty) {
     return RevenueCatBillingGateway(_rcIosKey);
@@ -136,6 +201,14 @@ class EntitlementController extends Notifier<EntitlementState> {
 
   @override
   EntitlementState build() {
+    final billingEnabled = ref.watch(billingConfiguredProvider);
+    if (!billingEnabled) {
+      return const EntitlementState(
+        isAuraPlus: true,
+        activePlan: null,
+        isRestoring: false,
+      );
+    }
     unawaited(_hydrate());
     return const EntitlementState(
       isAuraPlus: false,
@@ -181,6 +254,11 @@ class EntitlementController extends Notifier<EntitlementState> {
         activePlan: restored,
         isRestoring: false,
       );
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_kPlusKey, true);
+        await prefs.setString(_kPlanKey, restored.name);
+      } catch (_) {}
       return true;
     }
     state = state.copyWith(isRestoring: false);

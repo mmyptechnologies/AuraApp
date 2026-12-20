@@ -6,7 +6,7 @@ import '../../core/circadian/circadian_model.dart';
 import '../../core/theme/aura_colors.dart';
 import '../../engine/sound_mode.dart';
 
-class StateInsightsSheet extends StatelessWidget {
+class StateInsightsSheet extends StatefulWidget {
   const StateInsightsSheet({
     super.key,
     required this.mode,
@@ -28,10 +28,42 @@ class StateInsightsSheet extends StatelessWidget {
   final int? heartRateBpm;
   final bool spatialOrbitEnabled;
   final ValueChanged<bool> onToggleSpatialOrbit;
-  final VoidCallback onSyncHealth;
+  final Future<int?> Function() onSyncHealth;
+
+  @override
+  State<StateInsightsSheet> createState() => _StateInsightsSheetState();
+}
+
+class _StateInsightsSheetState extends State<StateInsightsSheet> {
+  bool _syncingHealth = false;
+
+  Future<void> _handleSyncHealth() async {
+    if (_syncingHealth) return;
+    setState(() => _syncingHealth = true);
+    final bpm = await widget.onSyncHealth();
+    if (!mounted) return;
+    setState(() => _syncingHealth = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          bpm != null
+              ? 'Heart rate synced: $bpm BPM'
+              : 'No recent heart rate data found. Ensure Health Connect is available and permission is granted.',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final mode = widget.mode;
+    final wakeHour = widget.wakeHour;
+    final sleepHour = widget.sleepHour;
+    final circadian = widget.circadian;
+    final weeklyMinutes = widget.weeklyMinutes;
+    final heartRateBpm = widget.heartRateBpm;
+    final spatialOrbitEnabled = widget.spatialOrbitEnabled;
+    final onToggleSpatialOrbit = widget.onToggleSpatialOrbit;
     final int totalMinutes =
         weeklyMinutes.values.fold(0, (sum, v) => sum + v);
 
@@ -105,15 +137,19 @@ class StateInsightsSheet extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: GestureDetector(
-                        onTap: onSyncHealth,
+                        onTap: _handleSyncHealth,
                         child: _MetricCard(
                           label: 'HEART RATE',
-                          value: heartRateBpm != null
-                              ? '$heartRateBpm BPM'
-                              : 'Sync',
-                          sublabel: heartRateBpm != null
-                              ? 'Health pacing active'
-                              : 'Tap to connect Health',
+                          value: _syncingHealth
+                              ? '...'
+                              : (heartRateBpm != null
+                                  ? '$heartRateBpm BPM'
+                                  : 'Sync'),
+                          sublabel: _syncingHealth
+                              ? 'Connecting to Health...'
+                              : (heartRateBpm != null
+                                  ? 'Health pacing active'
+                                  : 'Tap to connect Health'),
                           accent: mode.palette.accent,
                         ),
                       ),

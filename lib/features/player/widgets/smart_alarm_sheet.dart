@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/circadian/solar_calculator.dart';
 import '../../../core/theme/aura_colors.dart';
 import '../../../engine/smart_alarm_controller.dart';
 import '../../../engine/sound_mode.dart';
@@ -28,7 +29,7 @@ class SmartAlarmSheet extends StatefulWidget {
   final ValueChanged<SmartAlarmConfig> onSaveAlarm;
   final VoidCallback onPreviewWakeRamp;
   final ValueChanged<bool> onToggleCadence;
-  final VoidCallback onSyncWeather;
+  final Future<WeatherMood> Function() onSyncWeather;
   final ValueChanged<String> onRequestPlus;
 
   @override
@@ -37,6 +38,7 @@ class SmartAlarmSheet extends StatefulWidget {
 
 class _SmartAlarmSheetState extends State<SmartAlarmSheet> {
   late SmartAlarmConfig _draft;
+  bool _syncingWeather = false;
 
   @override
   void initState() {
@@ -285,9 +287,24 @@ class _SmartAlarmSheetState extends State<SmartAlarmSheet> {
                     color: AuraColors.textSecondary, fontSize: 12),
               ),
               trailing: TextButton(
-                onPressed: widget.onSyncWeather,
+                onPressed: _syncingWeather
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        setState(() => _syncingWeather = true);
+                        final mood = await widget.onSyncWeather();
+                        if (!mounted) return;
+                        setState(() => _syncingWeather = false);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Weather tone updated: ${mood.label}',
+                            ),
+                          ),
+                        );
+                      },
                 child: Text(
-                  'Sync',
+                  _syncingWeather ? 'Syncing...' : 'Sync',
                   style: TextStyle(color: widget.mode.palette.accent),
                 ),
               ),
