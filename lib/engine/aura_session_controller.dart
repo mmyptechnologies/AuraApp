@@ -10,6 +10,7 @@ import '../core/context/context_adapter.dart';
 import '../core/context/health_biometric_service.dart';
 import '../core/widgets/home_widget_bridge.dart';
 import '../features/insights/session_stats_service.dart';
+import '../features/scenes/scenes_repository.dart';
 import 'background_audio_handler.dart';
 import 'smart_alarm_controller.dart';
 import 'soloud_audio_engine.dart';
@@ -367,6 +368,31 @@ class AuraSessionController extends Notifier<AuraSessionState> {
       await prefs.setBool(_kSpatialOrbitKey, enabled);
     } catch (_) {}
     if (state.isPlaying) await _pushAudioParams();
+  }
+
+  Future<void> applyScene(AuraScene scene) async {
+    state = state.copyWith(
+      mode: scene.mode,
+      noiseType: scene.noiseType,
+      noiseBalance: scene.noiseBalance.clamp(0.0, 1.0),
+      natureLayer: scene.natureLayer,
+      natureBalance: scene.natureBalance.clamp(0.0, 1.0),
+      intensity: scene.intensity.clamp(0.15, 1.0),
+      spatialOrbitEnabled: scene.spatialOrbit,
+      isPlaying: true,
+    );
+    await _engine.play(
+      mode: state.mode,
+      circadian: state.circadian,
+      intensity: state.intensity,
+      noiseType: state.noiseType,
+      noiseBalance: state.noiseBalance,
+      natureLayer: state.natureLayer,
+      natureBalance: state.natureBalance,
+      weatherBrightnessFactor: state.contextInfo.weatherMood.brightnessFactor,
+      spatialOrbit: state.spatialOrbitEnabled,
+    );
+    _syncPlatformSurfaces();
   }
 
   Future<int?> syncBiometrics() async {

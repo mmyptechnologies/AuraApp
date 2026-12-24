@@ -7,9 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/aura_colors.dart';
 import '../../engine/aura_session_controller.dart';
 import '../../engine/sound_mode.dart';
+import '../auth/auth_repository.dart';
+import '../auth/profile_sheet.dart';
+import '../breathing/breathing_pacer_sheet.dart';
 import '../insights/state_insights_sheet.dart';
+import '../journal/mood_checkin_sheet.dart';
+import '../journal/mood_journal_service.dart';
 import '../paywall/entitlement_controller.dart';
 import '../paywall/paywall_screen.dart';
+import '../scenes/scenes_sheet.dart';
 import 'widgets/aura_orb_canvas.dart';
 import 'widgets/mode_selector.dart';
 import 'widgets/session_timer_sheet.dart';
@@ -73,8 +79,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(auraSessionProvider);
     final entitlement = ref.watch(entitlementProvider);
+    final auth = ref.watch(authProvider);
     final controller = ref.read(auraSessionProvider.notifier);
     final palette = session.mode.palette;
+    final totalWeeklyMinutes =
+        session.weeklyMinutes.values.fold(0, (sum, v) => sum + v);
 
     return Listener(
       onPointerDown: (_) => _armIdleFade(),
@@ -202,6 +211,43 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   ? palette.accent
                                   : AuraColors.textSecondary,
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Account Profile',
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              final streak = ref
+                                  .read(moodJournalProvider.notifier)
+                                  .computeStreakDays();
+                              showModalBottomSheet<void>(
+                                context: context,
+                                backgroundColor: Colors.transparent,
+                                isScrollControlled: true,
+                                builder: (_) => ProfileSheet(
+                                  streakDays: streak,
+                                  totalWeeklyMinutes: totalWeeklyMinutes,
+                                  accent: palette.accent,
+                                ),
+                              );
+                            },
+                            icon: auth.user != null && !auth.user!.isGuest
+                                ? CircleAvatar(
+                                    radius: 12,
+                                    backgroundColor:
+                                        palette.accent.withValues(alpha: 0.25),
+                                    child: Text(
+                                      auth.user!.initials,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: palette.accent,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.person_outline,
+                                    color: AuraColors.textSecondary,
+                                  ),
                           ),
                         ],
                       ),
@@ -353,6 +399,56 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                       onRequestPlus: _openPaywall,
                                     );
                                   },
+                                ),
+                              );
+                            },
+                          ),
+                          _QuickToolPill(
+                            icon: Icons.air,
+                            label: 'Breathe',
+                            accent: palette.accent,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              showModalBottomSheet<void>(
+                                context: context,
+                                backgroundColor: Colors.transparent,
+                                isScrollControlled: true,
+                                builder: (_) => BreathingPacerSheet(
+                                  accent: palette.accent,
+                                ),
+                              );
+                            },
+                          ),
+                          _QuickToolPill(
+                            icon: Icons.bookmarks_outlined,
+                            label: 'Scenes',
+                            accent: palette.accent,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              showModalBottomSheet<void>(
+                                context: context,
+                                backgroundColor: Colors.transparent,
+                                isScrollControlled: true,
+                                builder: (_) => ScenesSheet(
+                                  session: session,
+                                  accent: palette.accent,
+                                  onApplyScene: controller.applyScene,
+                                ),
+                              );
+                            },
+                          ),
+                          _QuickToolPill(
+                            icon: Icons.mood_outlined,
+                            label: 'Check-In',
+                            accent: palette.accent,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              showModalBottomSheet<void>(
+                                context: context,
+                                backgroundColor: Colors.transparent,
+                                isScrollControlled: true,
+                                builder: (_) => MoodCheckInSheet(
+                                  accent: palette.accent,
                                 ),
                               );
                             },

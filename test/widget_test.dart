@@ -355,5 +355,58 @@ void main() {
       await pumpFrames(tester, count: 8);
       expect(find.text('25:00'), findsOneWidget);
     });
+
+    testWidgets(
+        'v2.0 account auth, breathing pacer, scenes & mood check-in flows',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'aura_onboarding_complete': true,
+      });
+      final fakeEngine = _FakeAudioEngine();
+      final fakeBio = _FakeBiometricReader();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            audioEngineProvider.overrideWithValue(fakeEngine),
+            biometricReaderProvider.overrideWithValue(fakeBio),
+          ],
+          child: const AuraApp(),
+        ),
+      );
+      await pumpFrames(tester, count: 10);
+
+      // Account Profile sheet opens cleanly
+      await tester.tap(find.byTooltip('Account Profile'));
+      await pumpFrames(tester, count: 10);
+      expect(find.text('Sign In / Create Account'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
+      await pumpFrames(tester, count: 8);
+
+      // Breathing Pacer sheet
+      await tester.tap(find.text('Breathe'));
+      await pumpFrames(tester, count: 10);
+      expect(find.text('Guided Breathing Pacer'), findsOneWidget);
+      expect(find.text('Box 4-4-4-4'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
+      await pumpFrames(tester, count: 8);
+
+      // Soundscape Scenes sheet: apply curated Midnight Rain scene
+      await tester.tap(find.text('Scenes'));
+      await pumpFrames(tester, count: 10);
+      expect(find.text('Soundscape Scenes'), findsOneWidget);
+      await tester.tap(find.text('Midnight Rain'));
+      await pumpFrames(tester, count: 10);
+      expect(fakeEngine.lastMode, AuraMode.sleep);
+      expect(fakeEngine.lastNature, NatureLayerType.rain);
+
+      // Mood Check-In sheet
+      await tester.tap(find.text('Check-In'));
+      await pumpFrames(tester, count: 10);
+      expect(find.text('State Check-In'), findsOneWidget);
+      await tester.tap(find.text('Log Check-In'));
+      await pumpFrames(tester, count: 8);
+      expect(find.text('Logged check-in: Calm'), findsOneWidget);
+    });
   });
 }
